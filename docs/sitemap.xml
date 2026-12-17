@@ -4,4 +4,16 @@
     <loc>https://your-website-url.example.com/index.html</loc>
     <lastmod>2026-09-17T01:26:36.918Z</lastmod>
   </url>
+  <url>
+    <loc>https://your-website-url.example.com/posts/post1/index.html</loc>
+    <lastmod>2026-12-13T20:52:33.882Z</lastmod>
+  </url>
+  <url>
+    <loc>https://your-website-url.example.com/posts/post2/index.html</loc>
+    <lastmod>2026-12-14T17:01:16.328Z</lastmod>
+  </url>
+  <url>
+    <loc>https://your-website-url.example.com/posts/post3/index.html</loc>
+    <lastmod>2026-12-14T17:02:38.632Z</lastmod>
+  </url>
 </urlset>
