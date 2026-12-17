@@ -1,0 +1,15 @@
+{
+  "hash": "a3841cd5346d18c998ff5d7d5303fc54",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\ntitle: \"My Exact Age (Post With Code)\"\nauthor: \"Ahana Gandhi Sekhar\"\ndate: \"2026-09-09\"\n# categories: [news, code, analysis]\nimage: \"image.jpg\"\n---\n\nThis is a post with executable code.\nThis post was published on September 9th, 2026. My birthday is July 3rd, 2008. As of the date this was published, my age was...\n\n\n::: {.cell}\n\n```{.r .cell-code}\nyrs <- 2026 - 2008\nmth <- 9 - 7 \nd <- 9 - 3 \nprint(paste(yrs, \" years, \", mth, \" months, and \", d, \"days.\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n\n```\n[1] \"18  years,  2  months, and  6 days.\"\n```\n\n\n:::\n:::\n\n",
+    "supporting": [],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {},
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}

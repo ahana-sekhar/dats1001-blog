@@ -1,0 +1,21 @@
+---
+title: "About Me"
+author: "Ahana Gandhi Sekhar"
+date: "2026-09-12" 
+image: pfp.png
+about:
+  template: solana
+  links:
+    - icon: linkedin
+      text: LinkedIn
+      href: https://www.linkedin.com/in/ahanagandhisekhar/
+    - icon: facebook
+      text: Facebook
+      href: https://www.facebook.com/ahana.sekhar.2025/ 
+    - icon: instagram
+      text: Instagram
+      href: https://www.instagram.com/ahanasekhar/
+
+---
+
+I am a first year at the George Washington School of Engineering and Applied Sciences, planning on majoring in Biomedical Engineering. I am a side base on GW Cheer and part of GW Garmi's competitive dance team. I am also promotion chair for this year's Chaos in the District classical and fusion competition. 

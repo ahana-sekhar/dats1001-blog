@@ -1,0 +1,58 @@
+---
+title: "More About Me!"
+author: "Ahana Gandhi Sekhar"
+date: "2026-09-09"
+# categories: [news, code, analysis]
+execute: 
+  message: false
+  warning: false
+---
+
+# My Age
+
+This is a post with executable code.
+This post was published on *September 9th, 2026*. My birthday is **July 3rd, 2008**. As of the date this was published, my age was...
+
+```{r}
+yrs <- 2026 - 2008
+mth <- 9 - 7 
+d <- 9 - 3 
+print(paste(yrs, " years, ", mth, " months, and ", d, "days."))
+```
+<!-- inline code below (I think, I was confused on this part) -->
+So, to reiterate, when this post was published my age was `r yrs` years, `r mth` months, and `r d` days. 
+
+# My Hobbies
+- Playing guitar
+- Dancing 
+- Listening to music
+- Cheerleading 
+- Spending time with family/friends
+- Sleeping 
+- Eating
+
+## Hobbies (Most Often to Least Often)
+1. Listening to music
+2. Cheerleading
+3. Spending time with family/friends
+4. Eating
+5. Sleeping
+6. Dancing 
+7. Playing guitar
+
+### Some photos
+
+![Me and choreographer Pravin Agawane after learning a piece to the song Mast Magan.](../Pravin_Agawane.JPG)
+Me and choreographer Pravin Agawane after learning a piece to the song Mast Magan.
+![A cheer photo from Fall 2025.](../cheer.JPG)
+A cheer photo from Fall 2025.
+![Me and my maternal grandmother at a comedy show from this past summer.](../comedy_show.JPG)
+Me and my maternal grandmother at a comedy show from this past summer.
+![The Diljit Dosanjh concert at Madison Square Garden in May 2026.](../diljit.JPG)
+The Diljit Dosanjh concert at Madison Square Garden in May 2026.
+![Matcha with my friends at Blank Street.](../matcha.JPG)
+Matcha with my friends at Blank Street.
+
+## My Favorite Movie
+My favorite movie is Om Shanti Om directed by Farah Khan and released in 2007. My favorite song from this movie is
+[Main Agar Kahoon.](https://www.youtube.com/watch?v=DAYszemgPxc)

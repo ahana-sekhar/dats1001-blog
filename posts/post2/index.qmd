@@ -1,0 +1,229 @@
+---
+title: "Frequent Mental Distress Among Older Adults in the United States"
+author: "Ahana Gandhi Sekhar"
+date: "2026-11-10"
+execute: 
+  echo: false
+  message: false
+  warning: false
+---
+
+# Introduction 
+
+### Source
+This data taken from the Centers for Disease Control and Prevention's (CDC) [Alzheimer's Disease and Healthy Aging Data](https://data.cdc.gov/Healthy-Aging/Alzheimer-s-Disease-and-Healthy-Aging-Data/hfr9-rurv/about_data). The CDC collects this data to track the health and well-being of older Americans, including mental health, cognitive decline, and caregiving, so that states can plan public health programs. All of the estimates came from the Behavioral Risk Factor Surveillance System (BRFSS), a yearly telephone survey that state health departments run with the CDC to ask a random sample of adults about their health. 
+
+In this post, I will focus on one measure: **frequent mental distress**, which is defined as reporting 14+ days of poor mental health in the past 30 days (marked by the time of the telephone survey).
+
+### Coverage 
+The data covers all 50 states in the U.S. as well as the District of Colombia from 2015 to 2022. 
+
+### Structure
+The data file I began with contained 284142 rows and 31 columns, covering 39 health topics. Each row contained a topic, location, year, the group it describes, and the estimate with its 95% confidence interval. After I filtered for only frequent mental distress, the groups I'm interested in, and the states, the cleaned dataset contains **1617 rows**. 
+
+### Unit of Observation
+Each row in my cleaned data is an **estimate for one group of older adults**: the percentage of adults in a given state, year, age group (50 to 64, or 65+), and sex, who experience frequent mental distress. To reiterate, each row represents a group, not a person. For example, a row that says 15.1% of women ages 50 to 64 in Ohio in 2019 had frequent mental distress. 
+
+### Size and Representativenss
+The BRFSS interviews more than 400,000 adults each year, and the CDC weighs the answers so that each estimate represents all non-institutionalized adults in that state and group. The rows are meant to be representative of the entire U.S. population aged 50 and up, a population of over 125 million. Since the survey is large and individuals are selected at random, I think it is reasonable representation of the population. There are, however, some limits. There is some **sample selection bias**: it is a telephone survey, so it completely fails to account for and represent the population of U.S. adults over 50 without a telephone. It excludes individuals living in institutions such as nursing homes, which may matter a lot, especially for adults at the older end of the spectrum we are looking at. There may be some **self serving bias** which is the tendency to present yourself in a positive light. Additionally, because each row is a state-level percentage, my conclusions would be about groups of people in states, not individuals. 
+
+### Questions 
+- How does the CDC weigh the survey answers, and how do those weights affect the estimates? 
+- What effect did the COVID-19 pandemic have on the respondents answers? Would this have skewed results in 2020? 
+- To what extent did self serving bias skew results in a particular direction? (We should be concerned about this since our data is obtained from a telephone survey.)
+
+### Why this dataset?
+I took AP Psychology in high school and as a biomedical engineering student, I'm interested in how mental health progress as people age. Mental distress in older adults is important as it is linked to dementia risk, chronic disease, and overall quality of life. This dataset lets me take a look into whether some groups of older adults are impacted more than others. 
+
+```{r}
+library(tidyverse)
+
+# load data
+df <- read_csv("aging_data.csv")
+glimpse(df)
+```
+# Data Cleaning
+```{r}
+nrow(df)
+# filter out for frequent mental distress; we don't care about the other 38 topics
+df <- df |> filter(Topic == "Frequent mental distress")
+nrow(df)
+
+# keep only estimates that are filtered by sex 
+df <- df |> filter(StratificationCategoryID2 == "SEX")
+nrow(df)
+
+# filter out locations that aren't simply states: national/regional/territories
+non_states <- c("US", "MDW", "NRE", "SOU", "WEST", "GU", "PR", "VI")
+df <- df |> filter(!LocationAbbr %in% non_states)
+nrow(df)
+
+# drop the "overall" age group so that each person is counted in only one age group
+df <- df |> filter(Stratification1 != "Overall")
+nrow(df)
+
+# rename columns to be more intuitive, drop unused variables, and calculate confidence interval width and time period
+df <- df |> 
+  rename(
+    state = LocationDesc, 
+    year = YearStart, 
+    age_group = Stratification1, 
+    sex = Stratification2, 
+    pct_distress = Data_Value, 
+    ci_low = Low_Confidence_Limit, 
+    ci_high = High_Confidence_Limit) |>
+  mutate(
+    ci_width = ci_high - ci_low,
+    period = if_else(year >= 2020, 
+                     "2020 to 2022", 
+                     "2015 to 2019")
+  ) |>
+  select(state, year, age_group, sex, pct_distress, ci_high, ci_low, ci_width, period)
+nrow(df)
+
+# check for missing values
+colSums(is.na(df))
+
+# drop only rows missing `pct_distress`, my variable of interest
+df <- df |> drop_na(pct_distress) |> arrange(desc(pct_distress))
+nrow(df)
+
+summary(df$pct_distress)
+```
+Before beginning my analysis, I cut down the data to the rows that are more directly related to my area of interest. 
+1. I filtered out the other 38 health topics, and selected only the rows regarding **frequent mental distress.**
+2. I kept only the estimates that were filtered by respondents' sex. 
+3. I removed rows that belonged to locations that weren't states such as national or regional locations and territories such as Puerto Rico. I kept only the 50 states and D.C.. 
+4. I dropped rows that belonged to an "Overall" age group so I could distinguish between respondents aged 50 to 64 and 65 and up. 
+5. I renamed the columns I was interested and created two new columns `ci_width` for the width of the confidence interval and `period` for the time period which I decided to be before and during/after the pandemic. I also selected only the variables I was interested in: `state`, `year`, `age_group`, `sex', `pct_distress`, `ci_high`, `ci_low`, `ci_width`, and `period`.
+6. I dropped the 7 rows that were missing my main variable of interest `pct_distress`.
+
+After cleaning, I ended up with **1617 rows**.
+
+# Variables 
+
+The variables I want to take a look at are as follows: 
+- `pct_distress`, which is a continuous variable that measures the percentage of adults in the group with frequent mental distress, defined as 14+ days of poor mental health in the past 30 days. 
+- `ci_width`, a continuous variable that describes the width of the 95% confidence interval around the estimate, defined as upper limit minus lower limit, and recorded in percentage points. Wider indicates less precision. 
+- `sex` is a categorical variable defined as "Female" or "Male" in the dataset. 
+- `age_group` is a categorical variable defined as either 50 to 64 years or 65 years and older. 
+- `period` is a categorical variable defined as before the pandemic (2015 to 2019) or during and after the pandemic (2020 to 2022).
+
+# Continuous Variables 
+
+### Percentage with frequent mental distress
+I chose to look at how the percentage of older adults with frequent mental distress is distributed across the 1617 groups, which are determined by state, year, age group (50 to 64 and 65 and older), and sex (female vs male). 
+```{r}
+median_distress <- median(df$pct_distress)
+
+ggplot(df) +
+  aes(x = pct_distress) + 
+  geom_histogram(binwidth = 1, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = median_distress, linetype = "dashed", linewidth = 1) +
+  labs(title = "Frequent Mental Distress Among Adults 50 and Older, by group",
+       x = "Adults With Frequent Mental Distress (%)",
+       y = "Number of Groups",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022). Dashed line = median.")
+```
+The distribution is **unimodal and skewed right**. Most groups fall between about 5% and 13%, with a long tail stretching past 20%. Because it's skewed, I summarize it with the median. The **median is 9.4%**.
+
+
+```{r}
+q <- fivenum(df$pct_distress)
+iqr <- q[4] - q[2]
+lower <- q[2] - 1.5 * iqr
+upper <- q[4] + 1.5 * iqr
+c(lower = lower, upper = upper)
+
+df |>
+  filter(pct_distress < lower | pct_distress > upper) |>
+  arrange(desc(pct_distress)) |>
+  select(state, year, age_group, sex, pct_distress) |>
+  head(5)
+```
+The **IQR is 5.4 percentage points** (Q1 = 7.3%, Q3 = 12.7%). The outlier fences are -0.8% and 20.8%, so no group is a low outlier, but **26 groups** are above 20.8%. The most extreme is women aged 50 to 64 in West Virginia, at 25.6% in 2018, and West Virginia women in that age group make up the top five. These look like real values rather than errors, so I kept them.
+
+### Confidence interval width
+Next I look at how precise each estimate is, using the width of its 95% confidence interval.
+
+```{r}
+median_width <- median(df$ci_width)
+
+ggplot(df, aes(x = ci_width)) +
+  geom_histogram(binwidth = 1, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = median_width, linetype = "dashed", linewidth = 1) +
+  labs(title = "Most Estimates Are Precise to About 5 Percentage Points",
+       x = "Width of 95% Confidence Interval (Percentage Points)",
+       y = "Number of Groups",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022). Dashed line = median.")
+```
+
+Confidence interval width is also **unimodal and skewed right**. The **median width is 4.7 percentage points**.
+
+```{r}
+q <- fivenum(df$ci_width)
+iqr <- q[4] - q[2]
+lower <- q[2] - 1.5 * iqr
+upper <- q[4] + 1.5 * iqr
+c(lower = lower, upper = upper)
+
+df |>
+  filter(ci_width < lower | ci_width > upper) |>
+  arrange(desc(ci_width)) |>
+  select(state, year, age_group, sex, pct_distress, ci_width) |>
+  head(5)
+```
+
+The **IQR is 2.2** (Q1 = 3.7, Q3 = 5.9). So a typical estimate could be off by a couple of percentage points in either direction. With outlier fences of 0.4 and 9.2, **28 estimates** have unusually wide intervals, and 12 of them come from Nevada. The widest by far is women aged 50 to 64 in South Dakota in 2022, with an interval 22.1 points wide. These aren't errors. They likely came from from states and groups where fewer people answered the survey, so the CDC is less sure of the estimate. I kept them. 
+
+# Categorical Variables 
+
+### Sex and age group
+This bar chart shows how many groups fall into each sex and age group.
+
+```{r}
+ggplot(df) +
+  aes(x = sex, fill = age_group) + 
+  geom_bar(position = "dodge") +
+  labs(title = "The Data Is Balanced Across Sex and Age Group",
+       x = "Sex",
+       y = "Number of State Groups",
+       fill = "Age Group",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)")
+```
+
+The four bars are nearly equal. 406 groups each for women aged 50 to 64 and 65 and older, and 404 and 401 for men. That's expected, because the CDC reports one estimate per state, year, age group, and sex. The only gaps are the 7 suppressed estimates for men, which came from dropping columns with NA or Not Applicable values. Because the groups are so balanced, no single sex or age group dominates the comparisons we will now conduct. 
+### Time period
+Next is the number of groups before and after the start of the COVID-19 pandemic.
+
+```{r}
+ggplot(df) +
+  aes(x = period) + 
+  geom_bar(fill = "steelblue") +
+  labs(title = "More Estimates Come From Before the Pandemic",
+       x = "Time Period",
+       y = "Number of State Groups",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)")
+```
+
+There are 1,012 groups from 2015 to 2019 and 605 from 2020 to 2022. That difference comes from the number of years in each period (five vs three), not from missing data.
+
+# Comparing Variables
+```{r}
+df |> count(age_group, sex)
+
+ggplot(df) +
+  aes(x = sex, y = pct_distress) + 
+  geom_boxplot(fill = "steelblue") +
+  facet_wrap(~ age_group) +
+  labs(title = "Women Report Frequent Mental Distress More Often Than Men",
+       x = "Sex",
+       y = "Adults With Frequent Mental Distress (%)",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)") + 
+  coord_flip()
+```
+
+This boxplot compares frequent mental distress between women and men, separately for each age group, with between 401 and 406 groups in each box. In both age groups, women have a clearly **higher median**: 14.9% vs. 10.1% for ages 50 to 64, and 8.6% vs. 6.4% for ages 65 and older. Women's boxes are also wider, so their rates **vary more** from state to state. The gap between women and men is bigger in the younger age group. Both sexes report less distress at 65 and older than at 50 to 64. Most of the high outliers are women aged 50 to 64, which matches the West Virginia values I found earlier.
+
+# Conclusion
+Frequent mental distress among older adults is right-skewed across states, with a **median of about 9%**, and a few groups, especially middle-aged women in West Virginia, reach above 20%. The clearest patterns are by sex and age: **women report frequent mental distress more often than men**, and **adults aged 50 to 64 report it more often than adults 65 and older**. The confidence intervals show that most estimates are fairly precise, but estimates from small states like Nevada and South Dakota are much less certain. This analysis can't answer my open questions about how the CDC weights the survey. In Post 3, I want to test whether the average percentage of older adults with frequent mental distress is different for women and men. I will do this by conducting a hypothesis test for a difference in means. 

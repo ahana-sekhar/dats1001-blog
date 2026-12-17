@@ -1,0 +1,221 @@
+---
+title: "Do Older Women and Men Have Different Rates of Frequent Mental Distress?"
+author: "Ahana Gandhi Sekhar"
+date: "2026-12-04"
+execute: 
+  echo: false
+  message: false
+  warning: false
+---
+
+# Introduction
+
+This post uses the Centers for Disease Control and Prevention's (CDC) [Alzheimer's Disease and Healthy Aging Data](https://data.cdc.gov/Healthy-Aging/Alzheimer-s-Disease-and-Healthy-Aging-Data/hfr9-rurv/about_data), which tracks the health of older Americans using the Behavioral Risk Factor Surveillance System (BRFSS), a large yearly telephone survey run by state health departments and the CDC. I focus on **frequent mental distress**: reporting 14 or more days of poor mental health in the past 30 days.
+
+Each row is **one estimate for one group**: the percentage of adults in a given state (one of the 50 states or DC), year (2015 to 2022), age group (50 to 64, or 65 and older), and sex who have frequent mental distress. Each row is a group percentage, not an individual person.
+
+My research question is: **Is the average percentage of older adults with frequent mental distress different for women and men?** The two groups are the **812 estimates for women** and the **805 estimates for men**, for 1,617 rows in total.
+
+```{r}
+library(tidyverse)
+library(infer)
+
+set.seed(2026)
+
+distress <- read_csv("../post2/aging_data.csv")
+
+# same cleaning as post 2
+# filter out for frequent mental distress; we don't care about the other 38 topics
+distress <- distress |> filter(Topic == "Frequent mental distress")
+
+# keep only estimates that are filtered by sex 
+distress <- distress |> filter(StratificationCategoryID2 == "SEX")
+
+# filter out locations that aren't simply states: national/regional/territories
+non_states <- c("US", "MDW", "NRE", "SOU", "WEST", "GU", "PR", "VI")
+distress <- distress |> filter(!LocationAbbr %in% non_states)
+
+# drop the "overall" age group so that each person is counted in only one age group
+distress <- distress |> filter(Stratification1 != "Overall")
+
+# rename columns to be more intuitive, drop unused variables, and calculate confidence interval width and time period
+distress <- distress |> 
+  rename(
+    state = LocationDesc, 
+    year = YearStart, 
+    age_group = Stratification1, 
+    sex = Stratification2, 
+    pct_distress = Data_Value, 
+    ci_low = Low_Confidence_Limit, 
+    ci_high = High_Confidence_Limit) |>
+  mutate(
+    ci_width = ci_high - ci_low,
+    period = if_else(year >= 2020, 
+                     "2020 to 2022", 
+                     "2015 to 2019")
+  ) |>
+  select(state, year, age_group, sex, pct_distress, ci_high, ci_low, ci_width, period)
+
+# check for missing values
+colSums(is.na(distress))
+
+# drop only rows missing `pct_distress`, my variable of interest
+distress <- distress |> drop_na(pct_distress) |> arrange(desc(pct_distress))
+nrow(distress)
+
+summary(distress$pct_distress)
+write_csv(distress, "distress_clean.csv")
+```
+
+# Exploratory Comparison 
+Before running a formal test, I compare the two groups with a boxplot.
+
+```{r}
+ggplot(distress) +
+  aes(x = sex, y = pct_distress) + 
+  geom_boxplot(fill = "steelblue") +
+  labs(title = "Women Report Frequent Mental Distress More Often Than Men",
+       x = "Sex",
+       y = "Adults With Frequent Mental Distress (%)",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)") + 
+  coord_flip()
+```
+The women's box sits clearly to the right of the men's. The median is about 11.4% for women and 8.1% for men, and women's estimates also vary more. The boxes still overlap and both groups have high outliers. 
+
+```{r}
+distress |>
+  group_by(sex) |>
+  summarize(
+    n = n(),
+    mean_distress = mean(pct_distress),
+    sd_distress = sd(pct_distress)
+  )
+```
+
+On average, **12.1%** of older women and **8.5%** of older men in a state group have frequent mental distress, a difference of about 3.6 percentage points. Women's estimates are more spread out with a standard deviation about 4.1 as compared to 2.8.
+
+# Bootstrap Confidence Intervals 
+To see how precisely each group's mean is estimated, I build a separate bootstrap confidence interval for each sex.
+
+```{r}
+# women
+women <- distress |> filter(sex == "Female")
+
+women_boot <- women |>
+  specify(response = pct_distress) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "mean")
+
+women_lower <- quantile(women_boot$stat, 0.025)
+women_upper <- quantile(women_boot$stat, 0.975)
+
+# men
+men <- distress |> filter(sex == "Male")
+
+men_boot <- men |>
+  specify(response = pct_distress) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "mean")
+
+men_lower <- quantile(men_boot$stat, 0.025)
+men_upper <- quantile(men_boot$stat, 0.975)
+
+# summary
+ci_summary <- tibble(
+  sex = c("Female", "Male"),
+  mean = c(mean(women$pct_distress),mean(men$pct_distress)),
+  lower = c(women_lower, men_lower),
+  upper = c(women_upper, men_upper)
+)
+
+ci_summary
+```
+
+The bar chart below shows each group's mean, with error bars for its 95% bootstrap confidence interval.
+
+```{r}
+ggplot(ci_summary) +
+  aes(x = sex, y = mean) + 
+  geom_col(fill = "steelblue", width = 0.6) +
+  geom_errorbar(aes(ymin = lower, ymax = upper), width = 0.2) +
+  labs(title = "Mean Frequent Mental Distress With 95% Bootstrap Confidence Intervals",
+       x = "Sex",
+       y = "Mean Adults With Frequent Mental Distress (%)",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)")
+```
+
+The interval for women runs from about 11.8% to 12.3%, and the interval for men from about 8.3% to 8.7%. The intervals are narrow because each group has more than 800 estimates, and they **don't overlap at all**. This tells us that there is a gap of more than 3 percentage points between them. That's a strong visual sign that the two groups differ which we can now check with formal hypothesis testing. 
+
+# Hypotheses
+Let group 1 be **women (Female)** and group 2 be **men (Male)**, and let μ be the mean percentage of older adults with frequent mental distress across state groups.
+
+- *Null hypothesis (H₀):* The mean percentage with frequent mental distress is the same for women and men. μ₁ = μ₂
+- *Alternative hypothesis (Hₐ):* The mean percentage with frequent mental distress is different for women and men. μ₁ ≠ μ₂
+
+I use a **two-sided** test because a difference in either direction would be meaningful, and I want the test to treat both directions fairly. However, based on the boxplot that allowed us to visualize the data, I expect that if there is a difference, women would have the higher mean.
+
+# Null Distribution and P-value 
+
+First I calculate the observed difference in means, subtracting men from women. The `order` argument sets this direction, so a positive difference would indicate that women have the higher mean.
+
+```{r}
+obs_diff <- distress |>
+  specify(response = pct_distress, explanatory = sex) |>
+  calculate(stat = "diff in means", order = c("Female", "Male"))
+
+obs_diff
+```
+
+The observed difference is about **3.6 percentage points**: on average, state groups of older women have a frequent mental distress rate about 3.61 points higher than state groups of older men.
+
+Next, I build the null distribution. If sex had nothing to do with mental distress, shuffling the "Female" and "Male" labels wouldn't matter, so I shuffle them 1,000 times and recalculate the difference each time.
+
+```{r}
+null_dist <- distress |>
+  specify(response = pct_distress, explanatory = sex) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in means", order = c("Female", "Male"))
+
+p_value <- null_dist |>
+  get_p_value(obs_stat = obs_diff, direction = "two-sided")
+
+p_value
+```
+
+Since my alternative is two-sided, the p-value counts shuffled differences at least as extreme as 3.6 in either direction. **None** of the 1,000 shuffles came close, so R reports a p-value of **0**. A p-value can't literally have a value of 0, but this suggests that the p-value is smaller than 1 in 1,000, so I will report it as **p < 0.001**.
+
+# Visualizing the P-Value
+The plot below illustrates the 1,000 shuffled differences, with the observed difference marked in red.
+
+```{r}
+visualize(null_dist) +
+  shade_p_value(obs_stat = obs_diff, direction = "two-sided") +
+  labs(title = "Null Distribution of the Difference in Mean Frequent Mental Distress",
+       x = "Difference in Mean Distress (Female Minus Male, Percentage Points)",
+       y = "Number of Shuffles",
+       caption = "Source: CDC Alzheimer's Disease and Healthy Aging Data (BRFSS, 2015-2022)")
+```
+
+The null distribution is centered at 0, as expected if the null is true and μ₁ = μ₂, and nearly all shuffled differences fall between about -0.6 and 0.6 percentage points. The observed difference of 3.6 sits far to the right of the entire distribution. That's why almost nothing is shaded. No shuffled difference was as extreme as the one in the real data.
+
+# Decision
+I use a significance level of **α = 0.05**, the standard level for this kind of comparison. This is a descriptive public health question, and a false positive wouldn't lead to any harmful decision, so a stricter level isn't needed. However, since the difference between means is extremely significant at a p-value of less than 0.001, the result would be the same at α = 0.01.
+
+Since the p-value (less than 0.001) is far below 0.05, I **reject the null hypothesis** that μ₁ = μ₂. If older women and men truly had the same mean rate of frequent mental distress, a difference as large as 3.6 percentage points would almost never happen by chance. The data gives strong evidence that older women in these state groups report frequent mental distress more often than older men, in the direction I predicted. This doesn't prove the null is false, rather it asserts that the data would be highly unlikely if the null (that the mean rates of frequent mental distress for women and men are the same) was true. This also doesn't show that being a woman causes more mental distress, but that it is correlated with higher rates of mental distress. There could be other confounding variables or inherent differences between the groups that could cause this difference in means. 
+
+# Practical Significance 
+The observed difference is approximately **3.6 percentage points**: roughly 12.1% of older women vs. 8.5% of older men. Relative to the men's rate, that's about 40% higher. In practical terms, among every 100 older women about 12 have frequent mental distress, compared with about 8 or 9 of every 100 older men. Across the over 125 million U.S. adults aged 50 and older, a gap of a few percentage points adds up to a couple million people. So this difference matters for public health planning, such as where to focus mental health screening. The gap is also bigger for adults aged 50 to 64 (about 5 points) than for adults 65 and older (about 2.3 points).
+
+Some other factors could explain the gap:
+
+- **Reporting differences.** Men may be less likely than women to admit poor mental health on a survey as they may feel that admitting this is emasculating. So part of the gap could be in how people answer rather than how they feel.
+
+- **Life circumstances.** Older women may have different life circumstances than older men, such as lower income or savings, which would be linked to mental distress. This may explain the gap better than sex itself.
+
+- **The unit of analysis.** Each row is a state-level percentage, not a person, so this result describes groups in states, not individual women and men. The rows aren't fully independent either: each state appears every year, and men and women from the same state and year are counted separately. The permutation test treats every row as independent, so the true uncertainty is somewhat larger than the test suggests.
+
+- **Who is surveyed.** The BRFSS excludes people living in nursing homes and other institutions, so the estimates may miss some of the people most affected.
+
+# Conclusion
+I tested whether older women and older men report the same rates of frequent mental distress (μ₁ = μ₂) or different ones (μ₁ ≠ μ₂). On average, about 12.1% of older women and 8.5% of older men in each state group reported frequent mental distress, a difference of about 3.6 percentage points, and a two-sided permutation test gave a p-value below 0.001. At α = 0.05, I rejected the null hypothesis: the difference is highly unlikely to be due to chance alone, and it goes in the direction I predicted, with women having higher rates. The bootstrap confidence intervals agree, since the intervals for women and men are narrow and far apart, with no overlap. The difference is both statistically significant and large enough to matter for public health, but the comparison isn't fully straightforward. The data is made of state-level percentages rather than individuals, and the rows aren't fully independent. Mental distress is self-reported rather than medically diagnosed, and differences in caregiving, widowhood, income, and willingness to report distress could explain part of the gap, so sex itself may not be the cause. Finally, the telephone survey excludes older adults living in institutions such as nursing homes, so this limits the validity: the results may not apply to all older adults in the U.S.

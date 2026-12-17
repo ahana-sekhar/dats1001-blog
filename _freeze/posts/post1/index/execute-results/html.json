@@ -1,0 +1,15 @@
+{
+  "hash": "609d6698516481a4bf08f771d9a3f227",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\ntitle: \"More About Me!\"\nauthor: \"Ahana Gandhi Sekhar\"\ndate: \"2026-09-09\"\n# categories: [news, code, analysis]\nexecute: \n  message: false\n  warning: false\n---\n\n# My Age\n\nThis is a post with executable code.\nThis post was published on *September 9th, 2026*. My birthday is **July 3rd, 2008**. As of the date this was published, my age was...\n\n\n::: {.cell}\n\n```{.r .cell-code}\nyrs <- 2026 - 2008\nmth <- 9 - 7 \nd <- 9 - 3 \nprint(paste(yrs, \" years, \", mth, \" months, and \", d, \"days.\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n\n```\n[1] \"18  years,  2  months, and  6 days.\"\n```\n\n\n:::\n:::\n\n<!-- inline code below (I think, I was confused on this part) -->\nSo, to reiterate, when this post was published my age was 18 years, 2 months, and 6 days. \n\n# My Hobbies\n- Playing guitar\n- Dancing \n- Listening to music\n- Cheerleading \n- Spending time with family/friends\n- Sleeping \n- Eating\n\n## Hobbies (Most Often to Least Often)\n1. Listening to music\n2. Cheerleading\n3. Spending time with family/friends\n4. Eating\n5. Sleeping\n6. Dancing \n7. Playing guitar\n\n### Some photos\n\n![Me and choreographer Pravin Agawane after learning a piece to the song Mast Magan.](../Pravin_Agawane.JPG)\nMe and choreographer Pravin Agawane after learning a piece to the song Mast Magan.\n![A cheer photo from Fall 2025.](../cheer.JPG)\nA cheer photo from Fall 2025.\n![Me and my maternal grandmother at a comedy show from this past summer.](../comedy_show.JPG)\nMe and my maternal grandmother at a comedy show from this past summer.\n![The Diljit Dosanjh concert at Madison Square Garden in May 2026.](../diljit.JPG)\nThe Diljit Dosanjh concert at Madison Square Garden in May 2026.\n![Matcha with my friends at Blank Street.](../matcha.JPG)\nMatcha with my friends at Blank Street.\n\n## My Favorite Movie\nMy favorite movie is Om Shanti Om directed by Farah Khan and released in 2007. My favorite song from this movie is\n[Main Agar Kahoon.](https://www.youtube.com/watch?v=DAYszemgPxc)\n",
+    "supporting": [],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {},
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}
