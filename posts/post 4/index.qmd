@@ -2,9 +2,6 @@
 title: "Negative Affective Bias in Decision-Making"
 author: "Ahana Gandhi Sekhar"
 date: "2026-05-22"
-output:
-  word_document: default
-  pdf_document: default
 execute: 
   echo: false
   message: false
