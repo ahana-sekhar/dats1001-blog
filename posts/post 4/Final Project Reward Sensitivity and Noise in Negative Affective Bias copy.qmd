@@ -1,0 +1,281 @@
+---
+title: "Negative Affective Bias in Decision-Making"
+author: "Ahana Gandhi Sekhar"
+date: "2026-05-22"
+output:
+  word_document: default
+  pdf_document: default
+execute: 
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message=FALSE)
+```
+
+```{r}
+library(dplyr)
+setwd("~/Downloads")
+data <- read.csv("negative_affective_bias_data_all_participants.csv")
+str(data)
+```
+# Part 1 Data Selection & Research Question
+```{r}
+# remove unrelated columns 
+df <- data
+df <- df %>%
+  select(
+    -X,
+    -participant_index,
+    -Tree.Node.Key.original,
+    -Tree.Node.Key
+  )
+```
+```{r}
+# make sex (categorical variable) an indicator/factor 
+df$sex <- as.factor(df$sex)
+str(df$sex)
+colSums(is.na(df))
+# no missing values yay!!
+summary(df)
+```
+```{r}
+# only keep variables that have variation and are not versions of other variables 
+df <- df %>%
+  select(
+    sex,
+    age,
+    responded_horizontal_trials,
+    is_pmh,
+    average.p.mid.as.high, #response variable
+    perc_correct_unambigous_trials,
+    correct,
+    alpha,
+    sigma,
+    G,
+    difference_to_second_line,
+    achieved_points,
+    reward_ratio,
+    rho,
+    delta,
+    tau,
+    bias, 
+    ln_abs_G 
+  )
+head(df)
+```
+```{r}
+# correlation matrix for all numeric variables (all variables except sex) 
+numeric_df <- df %>% select(where(is.numeric))
+cor_matrix <- round(cor(numeric_df), 2)
+as.data.frame(cor_matrix) # make readable
+
+
+# removing if |r| > 0.8 to reduce multicollinearity 
+df <- df %>%
+  select(
+    -is_pmh, # r = 0.99 with average.p.mid.as.high 
+    -difference_to_second_line, # r = -0.81 with correct 
+    -achieved_points #r = 1.00 with reward_ratio 
+  )
+head(df)
+```
+## Research Question:  What factors best predict negative affective bias in decision-making?
+```{r}
+# variables I'm keeping
+df <- df %>% rename(perc_correct_unambiguous_trials = perc_correct_unambigous_trials) # renaming this variable because there was a typo
+df_final <- df %>%
+  select(
+    ln_abs_G, # reward sensitivity/gain
+    sex,
+    age,
+    responded_horizontal_trials, # number of ambiguous horizontal-line trials the partcipants responded to 
+    average.p.mid.as.high, # avg prob of choosing the high-reward option when presented w/ ambiguous stimuli; response variable
+    perc_correct_unambiguous_trials, # % correct on trials w/ ambiguous stimuli
+    correct, # overall % task accuracy
+    alpha, # learning rate (dynamic reward-learning model)
+    sigma, # variability/ setting noise
+    reward_ratio,
+    rho, # risk aversion/ subject value sensitivity
+    delta, # loss aversion
+    bias, # willingness to say "yes" when you are unsure 
+    tau, # inverse temperature which measure choice consistence
+  )
+str(df_final)
+# correlation matrix for selected data 
+numeric_df2 <- df_final %>% select(where(is.numeric))
+cor_matrix2 <- round(cor(numeric_df2), 2)
+as.data.frame(cor_matrix2)
+# summary of cleaned data
+summary(df_final)
+```
+```{r}
+write.csv(df_final,
+          "negative_affective_bias_cleaned.csv",
+          row.names = FALSE)
+```
+
+# Part 3 Model Selection Strategies 
+I am choosing to use the following algorithmic approaches to determine the "optimal" set of predictors: forward selection, backward selection, and stepwise regression. \ 
+```{r}
+# forward selection
+nab <- read.csv("negative_affective_bias_cleaned.csv")
+summary(nab)
+null_m <- lm(average.p.mid.as.high ~ 1, data = nab)
+full_m <- lm(average.p.mid.as.high ~ ., data = nab)
+MSE = (summary(full_m)$sigma^2) 
+library(leaps) 
+fwd_m <- step(null_m, scope = list(upper = full_m), scale = MSE, direction = "forward", select = "pvalue")
+summary(fwd_m)
+```
+Forward selection, using AIC value as the criteria for keeping or removing variables, included sigma and ln_abs_G (reward sensitivity/gain) as predictors for average.p.mid.as.high, the negative affective bias measure. \ 
+
+```{r}
+# backward elimination
+bkw_m <- step (full_m, direction = "backward")
+summary(bkw_m)
+```
+Backward elimination, using AIC value as the criteria for keeping or removing variables, removed 10 variables: bias, sex, age, responded_horizontal_trials, perc_correct_unambiguous_trials, correct, alpha, reward_ratio, rho, and delta. This resulted in the same model as the forward selection method did. \ 
+```{r}
+# Stepwise regression
+stp_m <- step(null_m, scope = list(lower = null_m, upper = full_m), scale = MSE, direction = "both")
+summary(stp_m)
+```
+Stepwise regression, using AIC value as the criteria for adding and removing variables, included two variables, sigma and ln_abs_G, and removed the other 10 predictors just as backward elimination did, resulting in the same model across all three algorithmic approaches. \ 
+# Part 4 Model Validation and Diagnostics 
+```{r}
+# Cross-validation to calculate sqrt(MSE)
+# 70:30 training data to holdout data split
+library(Stat2Data)
+train = nab[1:103,]
+holdout = nab[104:148,]
+train_m <- lm(average.p.mid.as.high ~ sigma + ln_abs_G, data = train)
+summary(train_m)
+# calculating holdout MSE
+holdout_pre <- predict(train_m, newdata = holdout)
+holdout_act <- holdout$average.p.mid.as.high 
+holdout_MSE <- mean((holdout_act - holdout_pre)^2)
+# getting training MSE 
+anova(train_m)
+train_MSE <- 0.041374 # (from AOV table)
+# compare 
+train_MSE
+holdout_MSE
+```
+The training data MSE and holdout data MSE values are incredibly similar at 0.041374 and 0.04339426 respectively. As expected, the holdout data MSE is greater than the training data MSE but only by 0.00202026. This tiny increase in MSE does not raise any concerns about the model overfitting the training data. With how close these to values are we can conclude that our model effectively captured the general pattern in the relationship between average.p.mid.as.high and predictors sigma (noise) and ln_abs_G (reward sensitivity). \ 
+
+```{r}
+# Cook's Distance 
+CooksD <- cooks.distance(stp_m)
+# to be conservative, we will use the cutoff of D > 0.5 rather than D > 1
+outliers <- which(CooksD > 0.5)
+outliers # outlier index
+nab$reward_ratio[outliers] # outlier reward_ratio values
+sum(CooksD > 0.5)
+```
+Using Cook's Distance, 0 of the 148 observations exceeded the more conservative cutoff of D > 0.5. This suggests that none of the points are heavily influential and it would not be problematic to keep all the points in the dataset. Since the difference between the training MSE and holdout MSE (36.213 vs 40.0755) is fairly small, we know that the model generalizes well and is not too distorted by influential points. \ 
+
+```{r} 
+# Diagnostic Graphs
+m_nab <- lm(average.p.mid.as.high ~ sigma + ln_abs_G, data = nab)
+plot(m_nab, which = 1)
+plot(m_nab, which = 2)
+hist(resid(m_nab), 
+     main = "Histogram of Residuals",
+     breaks = 30)
+summary(m_nab)
+
+nab$average.p.mid.as.high_log <- log(nab$average.p.mid.as.high + 1)
+m_nab_log <- lm(average.p.mid.as.high_log ~ sigma + ln_abs_G, data = nab)
+
+plot(m_nab_log, which = 1)
+plot(m_nab_log, which = 2)
+hist(resid(m_nab_log), 
+     main = "Histogram of Residuals",
+     breaks = 30)
+summary(m_nab_log)
+
+nab$average.p.mid.as.high_sqrt <- sqrt(nab$average.p.mid.as.high)
+m_nab_sqrt <- lm(average.p.mid.as.high_sqrt ~ sigma + ln_abs_G, data = nab)
+
+plot(m_nab_sqrt, which = 1)
+plot(m_nab_sqrt, which = 2)
+hist(resid(m_nab_sqrt), 
+     main = "Histogram of Residuals",
+     breaks = 30)
+summary(m_nab_sqrt)
+
+nab$average.p.mid.as.high_rcp <- 1/(nab$average.p.mid.as.high + 0.1)
+m_nab_rcp <- lm(average.p.mid.as.high_rcp ~ sigma + ln_abs_G, data = nab)
+
+plot(m_nab_rcp, which = 1)
+plot(m_nab_rcp, which = 2)
+hist(resid(m_nab_rcp), 
+     main = "Histogram of Residuals",
+     breaks = 30)
+summary(m_nab_rcp)
+```
+In the initial diagnostic plots the residual vs fitted graph revealed fairly constant variance in the middle section with less variance at the upper and lower fitted values. The QQ plot was approximately normal with 3 outliers in the lower tail (observations 51, 38, and 127) and the plot revealed a slight left skew. This was backed up by the histogram of residuals which also revealed an approximately normal distribution with slight left skew. \ 
+In order to fix this skew we attempted some transformations, namely log, square root, and inverse transformations. However, each of these transformations were unsuccessful in both increasing constant variance and mitigating skew. Looking at the three residual vs fitted plots reveals that all three transformations decreased constant variance. The QQ plots and histograms for the log and sqrt transformations demonstrate that both increased left skewedness instead of decreasing it while the QQ plot and histogram for the reciprocal transformation resulted in upper outliers (observations 16, 38, and 51) in the upper tail and a right skewed histogram distribution. \ 
+Therefore, we can conclude that it is best to stick with our original model regressing average.p.mid.as.high (negative affective bias) on sigma (noise) and ln_abs_G (reward sensitivity) with no transformations. \ 
+
+# Part 5 Non-Parametric Inference
+```{r}
+summary(m_nab)
+# Randomization Test
+set.seed(123)
+N <- 10000
+
+shuffled_r2 <- replicate(N, {
+  average.p.mid.as.high_mix <- sample(nab$average.p.mid.as.high)
+  model <- lm(average.p.mid.as.high_mix ~ sigma + ln_abs_G, data = nab)
+  summary(model)$r.squared
+})
+
+org_r2 <- summary(m_nab)$r.squared
+
+hist(shuffled_r2, xlab = "R^2 Randomization Test")
+```
+```{r}
+# calculate p-value (right tail)
+p_val_rand <- mean(shuffled_r2 >= org_r2)
+p_val_rand
+```
+The randomization distribution of $R^2$ values is right-skewed, with most values bein near 0 for the shuffled datasets. The p-value based on the proportion of shuffled R^2s that are as extreme as the original R^2 is 0.005. This reveals that approximately 0.5% of the randomized datasets produced an R^2 value that was just as extreme or more extreme than the R^2 in the original model which regressed average.p.mid.as.high on sigma and ln_abs_G. Since the p-value of 0.005 is less than the $\alpha = 0.05$, we reject the null hypothesis. We have sufficient evidence to suggest that the relationship between predictors sigma(noise) and ln_abs_G and response variable average.p.mid.as.high (negative affective bias measure) is statistically significant. \ 
+
+```{r}
+# Bootstrap confidence interval 
+set.seed(123)
+N <- 10000 # same as for randomization test 
+rows <- nrow(nab)
+
+manyslopes <- replicate(N, {
+  bs_samp <- nab[sample(1 : rows, replace = TRUE), ]
+  bs_m <- lm(average.p.mid.as.high ~ sigma + ln_abs_G, data = bs_samp)
+  coef(bs_m)[2]
+})
+
+hist(manyslopes, xlab = "Bootstrap Slopes")
+
+# 95% bootstrap confidence level
+quantile(manyslopes, c(0.025, 0.975))
+```
+We are 95% confident that the interval from -0.015150813 to -0.001793306 captures the true slope of the model regressing average.p.mid.as.high (negative affective bias measure) on sigma (noise) and ln_abs_G (reward sensitivity). Since this interval does not contain 0, we reject the null hypothesis and can conclude there is a meaningful, though quite weak, inverse relationship between average.p.mid.as.high and predictors sigma and ln_abs_G. So, as sigma (noise) and ln_abs_G (reward sensitivity) increase, average.p.mid.as.high (negative affective bias) decreases. \ 
+```{r}
+library(ggplot2) 
+ggplot(nab, aes(x = sigma, y = average.p.mid.as.high)) + 
+  geom_point(size = 2, color = "violet") +
+  labs(title = "Negative Affective Biase vs Noise",
+       x = "Setting Noise",
+       y = "Negative Affective Biase") +
+  theme_minimal() + geom_smooth(metho = "lm")
+
+ggplot(nab, aes(x = ln_abs_G, y = average.p.mid.as.high)) + 
+  geom_point(size = 2, color = "pink") +
+  labs(title = "Negative Affective Biase vs Reward Sensitivity",
+       x = "Reward Sensitivity",
+       y = "Negative Affective Biase") +
+  theme_minimal() + geom_smooth(metho = "lm")
+```
